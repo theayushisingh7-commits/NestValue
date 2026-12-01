@@ -1,0 +1,12 @@
+{
+  "failed_localities": [
+    "Bisuvanahalli",
+    "Talaghattapura",
+    "Kanakapura",
+    "Lingadheeranahalli",
+    "Billekahalli",
+    "Munnekollal",
+    "Chikka Tirupathi"
+  ],
+  "note": "These localities could not be geocoded within the Bengaluru bounds and were grouped into 'other' in listings_clean.parquet. Fourteen additional initial failures were resolved with alternate Nominatim queries."
+}

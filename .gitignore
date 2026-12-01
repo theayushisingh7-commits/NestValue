@@ -1,0 +1,18 @@
+.venv/
+.venv*/
+__pycache__/
+*.pyc
+.env
+*.sqlite
+*.sqlite3
+data/raw/*
+!data/raw/SOURCE.md
+node_modules/
+dist/
+ml/artifacts/*.joblib
+ml/artifacts/*.pkl
+ml/artifacts/*.txt
+
+# Large offline OSM extracts are not committed; regenerate via scripts/build_osm_amenities.py
+data/external/*.osm.pbf
+data/external/*.ghz

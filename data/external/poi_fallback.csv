@@ -1,0 +1,87 @@
+name,category,lat,lon
+Kempegowda Bus Station,bus,12.9781847,77.5721851
+Majestic Bus Stand,bus,12.9781847,77.5721851
+Vijayanagar Bus Stand,bus,12.9652263,77.5345574
+Electronic City Bus Stand,bus,12.8359981,77.6571688
+Manipal Hospital Bengaluru,hospital,12.9882129,77.5921592
+Fortis Hospital Bengaluru,hospital,13.0022072,77.5491001
+Apollo Hospitals Bengaluru,hospital,12.9263714,77.6765455
+Aster CMI Hospital,hospital,13.0545589,77.5916468
+Columbia Asia Hospital Bengaluru,hospital,13.0509696,77.5938648
+Sparsh Hospital Bengaluru,hospital,13.0277635,77.542997
+Victoria Hospital Bengaluru,hospital,12.9635035,77.5737113
+Baptist Hospital Bengaluru,hospital,12.9970915,77.5719766
+St. John's Medical College Hospital,hospital,12.9296784,77.6183585
+Vydehi Hospital Bengaluru,hospital,12.9768589,77.7273265
+Sakra World Hospital,hospital,13.0239711,77.6465895
+Cloudnine Hospital Bengaluru,hospital,12.9243141,77.6723849
+Narayana Health Bengaluru,hospital,12.9081656,77.6435121
+National Public School Bengaluru,school,12.9840659,77.5497657
+Delhi Public School Bengaluru,school,12.8931609,77.5635992
+Inventure Academy Bengaluru,school,12.8956335,77.7439548
+Mallya Aditi International School,school,13.1023616,77.5834652
+Bishop Cotton Boys School Bengaluru,school,12.9684294,77.5991901
+Bishop Cotton Girls School Bengaluru,school,12.9701138,77.6017539
+Baldwin Boys High School Bengaluru,school,12.9623723,77.6061827
+Baldwin Girls High School Bengaluru,school,12.9657401,77.6042277
+Canadian International School Bengaluru,school,13.1194431,77.5942211
+Vidya Niketan School Bengaluru,school,13.0473382,77.5964699
+The Brigade School Bengaluru,school,13.0119716,77.5575629
+Baiyappanahalli Railway Station,railway,12.9907594,77.6523612
+City Railway Station,railway,12.9775068,77.5707681
+Jayanagar Railway Station,railway,12.9295069,77.5801439
+Vijayanagar Railway Station,railway,12.9709559,77.5374044
+Yeshwanthpur Railway Station,railway,13.0192211,77.5532574
+KSR Bengaluru City Junction Railway Station,railway,12.9781739,77.5695603
+Krishnarajapuram Railway Station,railway,13.0005698,77.6743262
+Majestic Bus Station,bus,12.9781847,77.5721851
+Silk Board Bus Station,bus,12.9181015,77.6233462
+Electronic City Bus Station,bus,12.850569,77.661702
+Koramangala Bus Station,bus,12.940805,77.6250926
+HSR Bus Station,bus,12.9127356,77.6380054
+Whitefield Bus Station,bus,12.9772733,77.7267692
+Hebbal Bus Station,bus,13.0427615,77.5921106
+Banashankari Bus Station,bus,12.9166305,77.5730685
+Aster RV Hospital Bengaluru,hospital,12.9114172,77.5850266
+Fortis Hospital Bannerghatta Road,hospital,12.8947508,77.5986762
+Manipal Hospital Old Airport Road,hospital,12.9596781,77.6492376
+Vydehi Hospital Whitefield,hospital,12.9769458,77.7267713
+BGS Gleneagles Bengaluru,hospital,12.9029457,77.497285
+Sparsh Hospital Yelahanka,hospital,13.0949131,77.598793
+Manipal Hospital Bengaluru,hospital,12.9596781,77.6492376
+National Public School Indiranagar,school,12.9692144,77.6466315
+Jyoti Nivas College Bengaluru,school,12.9326835,77.6137535
+Greenwood High School Bengaluru,school,12.8994412,77.7521405
+Carmel School Bengaluru,school,12.9186374,77.5592095
+St. Joseph's Boys High School Bengaluru,school,12.9717322,77.6035354
+St. Joseph's Girls High School Bengaluru,school,12.992426,77.6135802
+National Public School HSR Layout,school,12.916537,77.6430183
+Jayanagar Bus Station,bus,12.9281714,77.5838685
+Vijayanagar Bus Station,bus,12.9652263,77.5345574
+Shivajinagar Bus Station,bus,12.9831026,77.6029466
+"Silk Institute Metro Station, Kanakapura Road, Talagattapura, Bengaluru South City Corporation, Bengaluru, Bangalore South, Bengaluru Urban, Karnataka, 560062, India",metro,12.8610895,77.5297183
+"Silk Institute Metro Station, Kanakapura Road, Talagattapura, Bengaluru South City Corporation, Bengaluru, Bangalore South, Bengaluru Urban, Karnataka, 560062, India",metro,12.8619812,77.5299396
+"Thalagattapura Metro Station, Kanakapura Road, Thalaghattapura, Vajrahalli, Talagattapura, Bengaluru South City Corporation, Bengaluru, Bangalore South, Bengaluru Urban, Karnataka, 560062, India",metro,12.8712967,77.5385602
+"Doddakallasandra Metro Station, Kanakapura Road, Anjanapura, Bengaluru South City Corporation, Bengaluru, Bangalore South, Bengaluru Urban, Karnataka, 560062, India",metro,12.8846358,77.5522663
+"Challaghatta Metro Station, Bengaluru-Mysuru Highway, Kambipura, Doddabele, Bangalore South, Bengaluru Urban, Karnataka, 560060, India",metro,12.8974501,77.4613173
+Kengeri Metro Station,metro,12.9079322,77.4764696
+Agara Lake Metro Station,metro,12.9205192,77.6440088
+"Ibblur Metro Station, Iblur, Bengaluru South City Corporation, Bengaluru, Bangalore South, Bengaluru Urban, Karnataka, India",metro,12.9207747,77.6629288
+"RV Road Metro Station, Rashtriya Vidyalaya Road, Pattabhirama Nagara, Bengaluru South City Corporation, Bengaluru, Bangalore South, Bengaluru Urban, Karnataka, 560070, India",metro,12.9216804,77.5801411
+"Jayanagara Metro Station, 30th Cross Road, Geetha Colony, Jayanagar 4th Block, Byrasandra, Bengaluru South City Corporation, Bengaluru, Bangalore South, Bengaluru Urban, Karnataka, 560011, India",metro,12.9287715,77.580345
+"Rajarajeshwari Nagar Metro Station Parking, Kenchenahalli Main Road, Bangarappa Nagara, Bengaluru West City Corporation, Bengaluru, Bangalore South, Bengaluru Urban, Karnataka, 560039, India",metro,12.9360241,77.5188109
+"Nayandahalli Metro Station Parking, Mysore Road, Pantarapalya, Bangarappa Nagara, Bengaluru West City Corporation, Bengaluru, Bangalore South, Bengaluru Urban, Karnataka, 560039, India",metro,12.9416353,77.5255266
+"Manuvana/Hosahalli Metro station, Chord Road, Adi Chunchanagiri Ward, Bengaluru West City Corporation, Bengaluru, Bangalore North, Bengaluru Urban, Karnataka, 560040, India",metro,12.9740795,77.5443065
+MG Road Metro Station,metro,12.9753877,77.6064952
+Kempegowda Majestic Metro Station,metro,12.9757079,77.5728757
+Indiranagar Metro Station,metro,12.9782941,77.6386519
+"Cubbon Park Metro Station, Cunningham Road, Shivajinagar, Bengaluru Central City Corporation, Bengaluru, Bangalore North, Bengaluru Urban, Karnataka, 560001, India",metro,12.9807412,77.5984117
+"S V Road Metro Station Parking, 80 Feet Road, Michaelpalya, Thippasandra, Indiranagar, Bengaluru Central City Corporation, Bengaluru, Bangalore North, Bengaluru Urban, Karnataka, 560038, India",metro,12.9849383,77.6446647
+"Mantri Square Metro Station, Railway Platform Road, Valluvarpuram, Dattatreya Ward, Bengaluru Central City Corporation, Bengaluru, Bangalore North, Bengaluru Urban, Karnataka, 560021, India",metro,12.990554,77.5716647
+Baiyappanahalli Metro Station,metro,12.9919374,77.6515996
+"Benniganahalli Metro Station, Benniganahalli Flyover, Pai Layout, K.S. Nissar Ahmed Ward, Bengaluru East City Corporation, Bengaluru, Bangalore East, Bengaluru Urban, Karnataka, 560016, India",metro,12.9964275,77.668316
+"Krishnarajapura Metro Station, Krishnarajapura Metro Station Road, Udaya Nagar, B. Narayanapura, A Narayanapura, Bengaluru East City Corporation, Bengaluru, Bangalore East, Bengaluru Urban, Karnataka, 560016, India",metro,12.9998895,77.6775476
+"KR Pura Metro Station, Outer Ring Road, Udaya Nagar, B. Narayanapura, A Narayanapura, Bengaluru East City Corporation, Bengaluru, Bangalore East, Bengaluru Urban, Karnataka, 560016, India",metro,13.0000391,77.6770943
+"Peenya Metro Station, Tumkur Road, Peenya Industrial Area, Goragunte Palya, Peenya, Bengaluru West City Corporation, Bengaluru, Bangalore North, Bengaluru Urban, Karnataka, 560058, India",metro,13.0358031,77.5255837
+"Veerannapalya Metro Station, Kempapura, Bengaluru North City Corporation, Bengaluru, Bangalore North, Bengaluru Urban, Karnataka, India",metro,13.0417134,77.6178712
+"Nagasandra Metro Station Parking, Tumkur Road, Nagasandra, Bengaluru West City Corporation, Bengaluru, Bangalore North, Bengaluru Urban, Karnataka, 560073, India",metro,13.0480429,77.5005121

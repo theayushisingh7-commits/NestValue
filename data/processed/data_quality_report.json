@@ -1,0 +1,11 @@
+{
+  "initial_rows": 13320,
+  "dropped_low_value_columns": 0,
+  "unparseable_bhk": 16,
+  "unparseable_area_or_price": 0,
+  "unrealistic_property_rules": 780,
+  "locality_price_outliers": 2431,
+  "rare_localities_grouped": 2370,
+  "bhk_price_inversions": 3679,
+  "final_rows": 6414
+}

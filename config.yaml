@@ -1,0 +1,22 @@
+city: Bengaluru
+state: Karnataka
+country: India
+country_code: in
+dataset_path: data/raw/Bengaluru_House_Data.csv
+random_seed: 42
+test_size: 0.2
+min_locality_listings: 10
+amenity_radius_km: [1, 3]
+nominatim_contact_email: developer@example.com
+backend_url: http://localhost:8000
+frontend_url: http://localhost:5173
+bounds:
+  min_lat: 12.75
+  max_lat: 13.15
+  min_lon: 77.35
+  max_lon: 77.85
+amenities:
+  metro: ["railway", "station", "subway", "metro"]
+  school: ["amenity", "school"]
+  hospital: ["amenity", "hospital", "clinic"]
+  restaurant: ["amenity", "restaurant", "cafe", "fast_food"]
