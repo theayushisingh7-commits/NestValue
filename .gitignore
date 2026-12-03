@@ -11,7 +11,6 @@ node_modules/
 dist/
 ml/artifacts/*.joblib
 ml/artifacts/*.pkl
-ml/artifacts/*.txt
 
 # Large offline OSM extracts are not committed; regenerate via scripts/build_osm_amenities.py
 data/external/*.osm.pbf

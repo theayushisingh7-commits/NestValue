@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import sqlite3
 import time
 import logging
@@ -24,7 +25,8 @@ ROOT = Path(__file__).parents[2]
 CONFIG = yaml.safe_load((ROOT / "config.yaml").read_text())
 DB = ROOT / "data/processed/house_estimator.sqlite"
 app = FastAPI(title="House Price Estimator API", version="1.0.0")
-app.add_middleware(CORSMiddleware, allow_origins=[CONFIG["frontend_url"], "http://localhost:5173", "http://127.0.0.1:5173"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+FRONTEND_URL = os.environ.get("FRONTEND_URL", CONFIG["frontend_url"])
+app.add_middleware(CORSMiddleware, allow_origins=[FRONTEND_URL, "http://localhost:5173", "http://127.0.0.1:5173"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 RATE_LIMITS: dict[str, deque[float]] = defaultdict(deque)
 LAST_GEOCODE = 0.0
 logging.basicConfig(level=logging.INFO)

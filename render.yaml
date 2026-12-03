@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: nestvalue-backend
+    runtime: docker
+    dockerContext: .
+    dockerfilePath: ./backend/Dockerfile
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: NOMINATIM_CONTACT_EMAIL
+        value: developer@example.com
+      - key: FRONTEND_URL
+        sync: false
