@@ -31,7 +31,7 @@ git push --force origin main
 
 If `git ls-remote origin` returns `Repository not found`, fix that first:
 
-- Repo deleted or renamed? Create it again at https://github.com/new with name `NestValues` (Public).
+- Repo deleted or renamed? Create it again at https://github.com/new with name `NestValue` (Public).
 - Repo is private? Either make it public (Render/Vercel free tiers work best with public repos) or sign in with the GitHub account that owns it so Git Credential Manager can authenticate (`git push` will trigger a browser login).
 
 ---
@@ -42,7 +42,7 @@ Render reads `render.yaml` (a "Blueprint") and creates the backend service autom
 
 1. Go to https://render.com and sign up with your GitHub account.
 2. In the dashboard click **New → Blueprint**.
-3. Connect your `NestValues` repository.
+3. Connect your `NestValue` repository.
 4. Render shows the service from `render.yaml` (`nestvalue-backend`, Docker, free plan). Click **Apply**.
 5. Because `FRONTEND_URL` is marked `sync: false`, Render asks for its value during setup. Enter your Vercel URL — it will be `https://<project-name>.vercel.app` (see step 3; if unsure, enter `https://nestvalues.vercel.app` and correct it later in step 4).
 6. Wait for the Docker build to finish (~5–10 min the first time). Render emails you when it's live.
@@ -56,7 +56,7 @@ Render reads `render.yaml` (a "Blueprint") and creates the backend service autom
 ## 3. Deploy the frontend on Vercel
 
 1. Go to https://vercel.com and sign up with the same GitHub account.
-2. Click **Add New → Project**, then **Import** your `NestValues` repository.
+2. Click **Add New → Project**, then **Import** your `NestValue` repository.
 3. Configure the project:
    - **Root Directory**: click *Edit* and set it to `frontend`
    - **Framework Preset**: Vite (auto-detected — leave as is)
