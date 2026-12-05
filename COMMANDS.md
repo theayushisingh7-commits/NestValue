@@ -30,6 +30,22 @@ Only needed if `data/processed/model_table.parquet` or `ml/artifacts/model.txt` 
 .venv\Scripts\python scripts\build_osm_amenities.py
 ```
 
+## Show model performance metrics
+
+Loads the saved model artifacts and evaluates them on the held-out test set —
+no retraining needed, runs in seconds. Prints MAE, RMSE, MAPE, R²,
+within-±10/20/25% accuracy, band coverage/width, and rewrites
+`ml/artifacts/metrics.json` + `evaluation_report.md`.
+
+```powershell
+.venv\Scripts\python -m ml.src.evaluate
+```
+
+The metrics code itself lives in `ml/src/metrics.py` (`point_metrics` and
+`interval_metrics`) — show that file to explain how each number is computed.
+The resulting numbers are in `ml/artifacts/metrics.json` and
+`ml/artifacts/evaluation_report.md`.
+
 ## Run the project
 
 Terminal 1 — backend API:

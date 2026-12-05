@@ -1,0 +1,505 @@
+================================================================================
+NESTVALUE — FULL PIPELINE EXPLANATION
+Bengaluru House Price Estimator
+================================================================================
+
+This document explains the entire system end-to-end: where the data comes
+from, what each column means, which columns we kept and which we dropped (and
+WHY), how the offline training pipeline works, how the live prediction path
+works, how the backend is structured, and why every connection is made the
+way it is.
+
+--------------------------------------------------------------------------------
+1. THE BIG PICTURE — HOW EVERYTHING CONNECTS AND WHY
+--------------------------------------------------------------------------------
+
+NestValue is a full-stack app. There are FOUR layers, and each one exists for
+a specific reason:
+
+  RAW DATA  ->  CLEANING  ->  FEATURE ENGINEERING  ->  MODEL  ->  API  ->  UI
+  (Kaggle CSV)   (ml/src/   (geocode + geo +      (LightGBM   (FastAPI  (React
+                  cleaning.py) build_features.py)  artifacts)  +SQLite)  SPA)
+
+WHY this shape:
+
+- The ML pipeline is OFFLINE. Training is slow, data-hungry and done once.
+  We run it as plain Python scripts (ml/src/*.py) that read CSVs/parquet and
+  write artifacts. Nothing about training lives inside the web server.
+
+- The API is a THIN serving layer. It never trains anything. It loads three
+  pre-trained LightGBM text files and does fast matrix prediction. This is
+  why a 512 MB free-tier container can serve predictions in milliseconds.
+
+- The frontend is a STATIC app. It contains zero ML logic. It only collects
+  user input, calls REST endpoints, and renders JSON. This is why it can be
+  hosted free on Vercel's CDN.
+
+- SQLite is used ONLY as a runtime cache (geocode results, amenity lookups).
+  It is NOT a real database — there is no user data, no transactions. We
+  deliberately avoided PostgreSQL because the workload is cache-like, not
+  transactional. Parquet files hold all analytical data because they are
+  columnar, compressed and pandas-native.
+
+WHY location matters so much: in Bengaluru, the same 2BHK can cost ₹60 lakh
+in Jayanagar and ₹2 Cr in Whitefield. Location is the single biggest price
+driver, which is why we invest heavily in geocoding and amenity features —
+most Kaggle notebooks ignore this and lose accuracy because of it.
+
+--------------------------------------------------------------------------------
+2. THE DATASET — IN DETAIL
+--------------------------------------------------------------------------------
+
+SOURCE
+------
+Dataset : "Bengaluru House Price Data"
+Kaggle  : https://www.kaggle.com/datasets/amitabhajoy/bengaluru-house-price-data
+Licence : CC0 (Public Domain, per Kaggle listing)
+File    : data/raw/Bengaluru_House_Data.csv
+Raw size: 13,320 rows x 9 columns
+Domain  : Residential listing (asking) prices in Bengaluru, Karnataka, India.
+          Prices are in ₹ LAKH (1 lakh = ₹100,000). Example: price = 65 means
+          ₹65 lakh (~₹65,00,000).
+
+RAW COLUMNS — ALL 9, AND WHAT HAPPENED TO EACH
+----------------------------------------------
+
+  #  COLUMN        TYPE (raw)              KEPT?  WHY
+  ---------------------------------------------------------------------------
+  1  area_type     text                   YES    Carpet / Built-up /
+                                                Super built-up / Plot area.
+                                                This is a REAL price driver —
+                                                carpet area vs super
+                                                built-up changes effective
+                                                rate per sq ft. Used as a
+                                                categorical model feature.
+
+  2  availability  text                   NO     DROPPED. Describes posting
+                                                availability (e.g. "Ready to
+                                                Move", "Under Construction").
+                                                Low predictive value for price,
+                                                mostly constant, adds noise.
+
+  3  bath          number (text)          YES    Number of bathrooms.
+                                                Kept because it correlates
+                                                with configuration and
+                                                family size. Validated
+                                                (bath <= BHK + 2) and used
+                                                as a model feature.
+
+  4  balcony       number (text)          YES    Number of balconies.
+                                                Weak but real signal (premium
+                                                in Bengaluru). Kept as a
+                                                model feature; missing
+                                                values filled with 0.
+
+  5  location      text                   YES    Locality name, free text
+                                                (e.g. "Electronic City
+                                                Phase II", "HSR Layout").
+                                                THE most important column.
+                                                Cleaned into `locality`
+                                                (rare ones grouped into
+                                                "other") and used as the
+                                                key for geocoding and as a
+                                                categorical model feature.
+
+  6  price         number (₹ lakh)        YES    TARGET VARIABLE. Asking
+                                                price in lakhs. We model
+                                                log(price) because prices
+                                                are right-skewed.
+
+  7  society       text                   NO     DROPPED. Builder/society
+                                                name. Nearly unique per
+                                                row, no generalizable
+                                                signal, would cause severe
+                                                overfitting if encoded.
+
+  8  size          text ("2 BHK")         YES    Raw configuration text:
+                                                "2 BHK", "4 Bedroom", etc.
+                                                Parsed into integer `bhk`
+                                                (bedrooms). `size` itself
+                                                is NOT a model feature —
+                                                `bhk` replaces it.
+
+  9  total_sqft    text with units        YES    Carpet area as messy text:
+                                                "1056", "1100-1200",
+                                                "1200 sqyd", "100 sqm".
+                                                Parsed into numeric
+                                                `total_sqft` in square
+                                                feet. THE strongest numeric
+                                                price driver. Model feature.
+
+  SUMMARY: 7 of 9 raw columns feed the model (directly or via parsing).
+  2 columns (availability, society) were dropped for low value / overfitting
+  risk. 3 derived columns were created during cleaning: `bhk`, `area_unit`,
+  `price_per_sqft`, plus `locality` (cleaned location).
+
+DATA QUALITY PROBLEMS FOUND IN THE RAW DATA (and fixed)
+-------------------------------------------------------
+  - Messy text everywhere: "2 BHK", "4 Bedroom", "Three BHK" all mean the
+    same thing -> solved with regex + word-number parsing.
+  - Mixed area units: sqft, sq metres, sq yards, and ranges like
+    "1100-1200" -> solved by parse_area(): midpoint of ranges, unit
+    conversion (1 sqm = 10.764 sqft, 1 sqyd = 9 sqft).
+  - Implausible rows: 780 rows failed sanity rules (e.g. <300 sqft per BHK,
+    bathrooms > BHK + 2, price/sqft >= ₹1,00,000).
+  - Locality price outliers: 2,431 rows removed where a listing's ₹/sqft
+    deviated wildly from its locality's mean+std.
+  - BHK/price inversions: 3,679 rows removed where a smaller configuration
+    in the same locality+area band cost MORE than a larger one — obvious
+    data-entry errors.
+  - Rare localities: 2,370 rows belonged to localities with <10 listings;
+    they were grouped into "other" so the model doesn't memorize noise.
+
+  FINAL CLEANED DATASET: 6,414 rows. Every row has: area_type, location,
+  size, total_sqft (sqft), bath, balcony, price (₹ lakh), bhk, area_unit,
+  price_per_sqft, locality.
+
+WHY ASKING PRICES ARE USED (honest caveat):
+  The dataset contains LISTING/ASKING prices, not registered transaction
+  prices. Asking prices run ~5-15% above deal prices on average. We treat
+  this as a known limitation — the model estimates the asking-price market,
+  which is still what buyers/sellers negotiate against.
+
+--------------------------------------------------------------------------------
+3. CANDIDATE DATASETS EVALUATED BEFORE CHOOSING THIS ONE
+--------------------------------------------------------------------------------
+
+Before finalising, several Indian real-estate data sources were considered.
+This dataset won because it is the only free, listing-level, Bengaluru-specific
+export with enough rows and cleanable structure.
+
+  A. "Bengaluru House Price Data" (classic Kaggle version)
+     ~13,320 rows. Columns: AREA_TYPE, AVAILABLE FOR, BHK_TYPE, CITY,
+     DISTRICT_LANDMARK, LOCALITY, POSTED_BY, PRICE, RERA, SQUARE_FT, YEAR.
+     DRAWBACKS: no bathroom/balcony counts; no carpet vs built-up area
+     distinction inside SQUARE_FT; locality is free text with no
+     coordinates; includes non-Bengaluru cities mixed in; price is absolute
+     ₹ not lakh (unit ambiguity); no geocodable location field; YEAR adds
+     temporal noise without trend features.
+
+  B. MagicBricks listing scrapes (Kaggle/community datasets)
+     DRAWBACKS: inconsistent schema across scrapes; mixes cities; heavy
+     missing values; no standardised area units; descriptions are free text;
+     smaller effective row counts after cleaning; legality/ToS grey area for
+     scraping.
+
+  C. 99acres / Housing.com aggregated datasets
+     DRAWBACKS: same problems as MagicBricks — heterogeneous schema, mixed
+     cities, sparse structured fields (floor, facing, amenities usually in
+     unstructured text), asking prices only.
+
+  D. NHB RESIDIX (National Housing Bank Residex)
+     DRAWBACKS: this is an official house-price INDEX (quarterly index
+     values per city), not listing-level data. You cannot train a
+     property-level model on it — no BHK, no area, no locality detail.
+     Useful only as a market-trend overlay.
+
+  E. Government registration / RERA transaction data (state portals)
+     DRAWBACKS: Karnataka RERA publishes project-level data, not ready
+     listing-level CSVs; registration deed data exists but is not
+     downloadable in clean form; lacks amenities context; heavy manual
+     preprocessing needed.
+
+  F. US datasets (Zillow, Redfin, Ames Housing)
+     DRAWBACKS: wrong geography and market dynamics; features don't
+     transfer (sqft→sqft yes, but locality/amenity structure differs
+ greatest); only useful as algorithm references, not training data.
+
+  G. The chosen dataset (amitabhajoy/bengaluru-house-price-data)
+     WINS because: single city (consistent market), 13k rows (enough for
+     GBMs after cleaning), has bath+balcony+area_type (richer than the
+     classic version), locality names that are geocodable, licence CC0,
+     and asking prices which match what users actually see on portals.
+
+--------------------------------------------------------------------------------
+4. FEATURE ENGINEERING — HOW RAW COLUMNS BECOME MODEL INPUTS
+--------------------------------------------------------------------------------
+
+The model uses exactly 22 features. Here is how each group is produced and
+WHY:
+
+  PROPERTY FEATURES (from cleaned listing columns)
+  ------------------------------------------------
+    total_sqft   <- parsed from raw `total_sqft` text (sqft only)
+    bhk          <- parsed from raw `size` text ("2 BHK" -> 2)
+    bath         <- raw `bath` (validated, NaN -> 0)
+    balcony      <- raw `balcony` (NaN -> 0)
+    area_type    <- raw `area_type` (4 categories, native categorical)
+
+  WHY these: they describe the physical asset itself — the part of price
+  that doesn't depend on location. Size dominates, then configuration.
+
+  LOCATION FEATURE (the strongest signal)
+  ----------------------------------------
+    locality     <- cleaned `location` grouped to 191 named localities +
+                    "other". Used as a NATIVE CATEGORICAL — LightGBM learns
+                    each locality's price level directly.
+
+  WHY categorical locality AND not just coordinates: listing locality
+  strings are the strongest demand signal in this dataset; buyers search by
+  locality name. Coordinates alone would lose micro-market identity.
+
+  GEOSPATIAL FEATURES (16 features — built offline, merged per locality)
+  -----------------------------------------------------------------------
+    metro_distance_km, railway_distance_km, bus_stop_distance_km,
+    hospital_distance_km, school_distance_km, college_distance_km,
+    mall_distance_km, park_distance_km, restaurant_distance_km
+        <- distance from locality centroid to nearest POI of that type
+    schools_within_1km, schools_within_3km,
+    hospitals_within_1km, hospitals_within_3km,
+    restaurants_within_1km, restaurants_within_3km
+        <- POI counts inside radius
+    nearest_tech_hub_km
+        <- distance to nearest of 15 curated tech hubs (Electronic City,
+           Whitefield, Marathahalli, Koramangala, HSR Layout, Bellandur,
+           Sarjapur Road, Hebbal, Manyata Tech Park, Embassy Tech Village,
+           ITPL Whitefield, ORR, Jayanagar, Indiranagar, Yeshwanthpur)
+
+  WHY these features: Bengaluru buyers strongly respond to metro access,
+  school/hospital proximity and tech-hub distance (commute). They capture
+  the "liveability premium" that listing columns cannot.
+
+  HOW THEY ARE BUILT (offline, once):
+    1. geocode.py -> Nominatim resolves each locality name to lat/lon
+       (1 req/sec, SQLite cached, results inside Bengaluru bbox only).
+       Output: locality_centroids.csv (191 rows) + tech_hubs.csv (15).
+    2. geo.py -> Overpass API pulls all relevant OSM POIs city-wide once;
+       cKDTree on a unit sphere computes nearest-POI distances and
+       radius counts per centroid. Output: locality_features.parquet.
+    3. build_features.py -> merges locality_features onto cleaned listings
+       by locality name. Output: model_table.parquet (6,414 x 27).
+
+  COLUMNS DELIBERATELY NOT USED AS MODEL FEATURES (and why):
+    location     <- raw free-text locality; `locality` (cleaned) replaces it
+    size         <- raw text; `bhk` (parsed int) replaces it
+    area_unit    <- metadata about parsing only, no price signal
+    price_per_sqft <- DERIVED from price/area; using it would LEAK the
+                    target into the features (it is literally price/area)
+    lat/lon      <- merged geo columns exist in features but are dropped
+                    before training; locality categorical carries location
+
+--------------------------------------------------------------------------------
+5. THE OFFLINE TRAINING PIPELINE (run once, reproducible)
+--------------------------------------------------------------------------------
+
+Order of execution (each writes a parquet/json the next step needs):
+
+  STEP 1  python -m ml.src.cleaning
+          13,320 raw rows -> 6,414 clean rows
+          Output: listings_clean.parquet + data_quality_report.json
+
+  STEP 2  python -m ml.src.geocode
+          191 localities + 15 tech hubs -> lat/lon centroids
+          Output: locality_centroids.csv, tech_hubs.csv
+          NOTE: Nominatim requires <=1 req/sec -> polite pacing + cache.
+
+  STEP 3  python -m ml.src.geo
+          centroids + OSM POIs -> per-locality amenity features
+          Output: locality_features.parquet
+          NOTE: if Overpass is unreachable, distances become neutral
+          constants (50.0 km) and counts 0 — documented, not faked.
+          Tech-hub distance stays real because hubs are geocoded.
+
+  STEP 4  python -m ml.src.build_features
+          listings_clean + locality_features -> model table
+          Output: model_table.parquet (6,414 rows x 27 cols)
+          NOTE: "other" localities get the city-centre feature row so no
+          NaNs reach the model.
+
+  STEP 5  python -m ml.src.train
+          model_table -> 3 LightGBM boosters + metadata
+          Split: seeded 80/20 -> test untouched until final eval;
+          train portion split again -> fit (90%) + calibration (10%).
+          Models: median regressor (400 rounds, objective=regression/l2)
+                  quantile_10   (300 rounds, alpha=0.10)
+                  quantile_90   (300 rounds, alpha=0.90)
+          Conformal offsets fitted ONLY on calibration split.
+          Output: model.txt, quantile_10.txt, quantile_90.txt,
+                  metadata.json, locality_stats.json,
+                  metrics.json, evaluation_report.md
+
+MODEL PERFORMANCE METRICS (held-out test set, 1,282 rows — never seen in training)
+----------------------------------------------------------------------------------
+Metrics are computed by ml/src/metrics.py — a dedicated, documented module —
+and written to ml/artifacts/metrics.json + evaluation_report.md. Every
+training run regenerates them, so the numbers in the repo are always
+reproducible from code, not hand-copied.
+
+  POINT-FORECAST METRICS (single price estimate vs actual)
+    MAE             16.65 lakh   average absolute miss in rupees
+    RMSE            66.11 lakh   penalises large misses (outlier-sensitive)
+    MAPE            15.08%       mean absolute percentage error
+    Median APE      9.87%        typical miss — half of predictions are
+                                 closer than this (robust to outliers)
+    sMAPE           14.34%       symmetric MAPE, treats over/under equally
+    R2              0.667        fraction of price variance explained
+    Within +/-10%   50.47%       share of estimates within 10% of actual
+    Within +/-20%   76.21%       share within 20%
+    Within +/-25%   83.70%       share within 25%
+
+  INTERVAL METRICS (predicted low-high band)
+    Coverage        79.8%        share of real prices inside the band
+                                 (target ~80% — conformal calibrated)
+    Avg width       54.07 lakh   mean band width
+    Median width    29.41 lakh   typical band width
+    Width           51.31%       mean width as % of actual price
+
+  BASELINE COMPARISON
+    Ridge regression (linear baseline, same features): MAE 25.49 lakh,
+    R2 -0.45 — the linear model is WORSE than predicting the average
+    price, while LightGBM achieves MAE 16.65 lakh and R2 0.667. This
+    comparison is computed automatically on every training run and is
+    the standard "beat the baseline" evidence for the model choice.
+
+  ERROR BY PRICE BAND (where the model is weakest)
+    <50L      n=406   MAE 5.55L    Median APE 8.7%
+    50-100L   n=508   MAE 9.87L    Median APE 9.7%
+    100-200L  n=282   MAE 21.8L    Median APE 11.0%
+    >200L     n=86    MAE 92.2L    Median APE 17.2%   (luxury segment —
+             fewest samples, widest errors; honest limitation)
+
+WHY THESE METRICS (and not "accuracy"/"precision" in the ML sense):
+  This is a REGRESSION problem — predicting a continuous price — so
+  classification metrics like precision/recall/F1 do not apply. The honest
+  equivalents are MAE/RMSE/MAPE/R2 for point accuracy, and coverage/width
+  for the price band. The "within +/-X%" metrics are the regression
+  analogue of accuracy and are what users actually care about.
+
+WHY THREE MODELS instead of one: users don't want a single number they
+can't trust — they want a RANGE. The median model gives the point
+estimate; the two quantile models sketch the plausible band; conformal
+offsets calibrate the band so ~80% of real prices fall inside (verified:
+79.8% on held-out test). This is more honest than a fake "confidence %".
+
+WHY LOG-PRICE TARGET: price distribution is right-skewed (median ₹65L,
+max ₹29.12 Cr). Predicting log(price) stabilises variance and makes
+percentage errors meaningful; we exponentiate back and clip to bounds.
+
+--------------------------------------------------------------------------------
+6. THE LIVE PREDICTION PATH (what happens per user request)
+--------------------------------------------------------------------------------
+
+  1. User submits the Estimate form -> POST /api/v1/predict with
+     {area_type, total_sqft, bhk, bath, balcony, locality?, lat?, lon?,
+      listing_price_lakh?}
+
+  2. Middleware: rate limit (60 req/min/IP) + Pydantic validation
+     (bounds + bath <= bhk+2 + coordinates inside Bengaluru bbox).
+
+  3. enrich_payload():
+       - if lat/lon given: snap to nearest locality centroid
+         (nearest_locality()), fetch amenity summary via amenities():
+           SQLite cache -> Overpass (5s timeout) -> osm_amenities.csv
+           (14.5k offline POIs) -> poi_fallback.csv -> locality stats.
+           Approximate results raise location_uncertainty.
+       - if only locality given: look up locality_features.parquet row.
+
+  4. predict_payload():
+       - _encode() maps the 22 features using saved category_maps
+       - median booster predicts log-price
+       - low = quantile_10 - lower_offset; high = quantile_90 + upper_offset
+       - estimate clipped inside [low, high], exponentiated to ₹ lakh
+       - confidence from relative interval width (High <18%, Med <32%,
+         else Low), downgraded for "other"/uncertain locations
+       - _contributions(): pred_contrib -> top-5 lakh impacts
+       - _comparables(): score model_table rows by similarity -> top 5
+       - verdict: listing price vs range -> Underpriced/Fair/Overpriced
+
+  5. JSON response -> Result page renders range, confidence, factor chart,
+     comparables, amenity summary, verdict.
+
+WHY the pin is snapped to nearest locality: training used locality
+CENTROIDS, live input is an exact PIN. Snapping reduces train/serve skew.
+
+--------------------------------------------------------------------------------
+7. BACKEND STRUCTURE
+--------------------------------------------------------------------------------
+
+backend/app/main.py  (~256 lines, single module — deliberately simple)
+-------------------------------------------------------------
+  CONFIG        <- config.yaml (city, bounds, paths; no secrets)
+  DB            <- data/processed/house_estimator.sqlite (caches only)
+  app           <- FastAPI instance + CORSMiddleware
+                   (FRONTEND_URL env or config frontend_url + localhost)
+
+  Models (Pydantic):
+    PropertyInput  <- all validated fields + bath<=bhk+2 validator
+    WhatIfInput    <- PropertyInput + overrides dict
+
+  Helpers:
+    db()                 -> SQLite conn + creates cache tables lazily
+    localities()         -> reads locality_centroids.csv
+    locality_feature_row()-> reads locality_features.parquet, fuzzy match
+    nearest_locality()   -> L1-distance argmin over centroids
+    amenities()          <- THE FALLBACK CHAIN (cache -> Overpass ->
+                            OSM PBF csv -> curated POIs -> locality stats)
+    enrich_payload()     <- attaches locality + amenity features to input
+
+  Middleware:
+    rate_limit_and_errors <- sliding-window 60/min per IP on /api/*,
+                             generic 500 handler (no internals leaked)
+
+  Endpoints (9):
+    GET  /health                        liveness
+    GET  /api/v1/localities             centroids for map
+    GET  /api/v1/locality-stats         all locality stats
+    GET  /api/v1/locality/{name}/stats  one locality
+    GET  /api/v1/amenities              live/cached amenity summary
+    GET  /api/v1/geocode                Nominatim proxy (1 req/s, cached)
+    POST /api/v1/predict                THE estimate endpoint
+    POST /api/v1/whatif                 re-predict with overrides
+    GET  /api/v1/model/info             public metadata/metrics
+
+ml/src/predict.py  (inference only — loads artifacts lazily)
+-------------------------------------------------------------
+  load_artifacts()   <- once: lgb.Booster x3 + metadata.json +
+                        locality_stats.json + model_table.parquet
+  _encode()          <- 22 features -> float32 row via category maps
+  _contributions()   <- pred_contrib -> top-5 lakh impacts
+  _comparables()     <- similarity scoring -> top 5 real listings
+  predict_payload()  <- the full estimate assembly described above
+  whatif()           <- predict + overrides, returns delta
+
+WHY backend is one file: the API surface is small; keeping it in one
+module makes the request lifecycle easy to audit. If it grows, split into
+routers/schemas/services — not needed yet.
+
+--------------------------------------------------------------------------------
+8. FRONTEND <-> BACKEND CONNECTION
+--------------------------------------------------------------------------------
+
+frontend/src/lib/api.ts  — typed api<T>() helper
+  fetch(`${import.meta.env.VITE_API_BASE_URL || ''}${path}`)
+  VITE_API_BASE_URL empty in dev  -> relative /api/* -> Vite proxy? No:
+  actually the frontend calls same-origin paths; in dev the Vite server
+  proxies nothing, so VITE_API_BASE_URL=http://localhost:8000 is used.
+  In production it is set to https://<backend>.onrender.com at build time.
+
+WHY this design: one env var switches environments; no CORS pain in dev
+(same-origin proxy), explicit CORS allowlist in prod.
+
+--------------------------------------------------------------------------------
+9. DEPLOYMENT ARTIFACTS (how it all ships)
+--------------------------------------------------------------------------------
+
+  backend/Dockerfile   python:3.11-slim + libgomp1 (required by LightGBM's
+                       native lib) + pip install + uvicorn on $PORT
+  frontend/Dockerfile  node build -> nginx static (used only for local
+                       docker-compose parity; production uses Vercel)
+  docker-compose.yml   local two-container parity
+  render.yaml          Render Blueprint -> free Docker web service,
+                       healthCheck /health, FRONTEND_URL env (sync:false)
+  .github/workflows/ci.yml  pytest + lint + vitest + build on push
+
+--------------------------------------------------------------------------------
+10. ONE-PARAGRAPH SUMMARY (for slides)
+--------------------------------------------------------------------------------
+
+"NestValue turns a messy 13,320-row Kaggle listing export into 6,414 clean
+records, enriches each locality with OpenStreetMap-derived amenity context,
+trains three LightGBM models on log-price (median + quantile band +
+conformal calibration), and serves the result through a FastAPI REST API
+with validation, caching and graceful fallbacks — all explained with
+SHAP-style factors, real comparables and a what-if simulator, wrapped in a
+React SPA and deployed free on Render + Vercel."
+================================================================================

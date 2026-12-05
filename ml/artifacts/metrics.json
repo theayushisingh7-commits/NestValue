@@ -1,0 +1,39 @@
+{
+  "model": "NestValue LightGBM house-price estimator",
+  "dataset": "amitabhajoy/bengaluru-house-price-data",
+  "split": {
+    "fit_rows": 4619,
+    "calibration_rows": 513,
+    "held_out_test_rows": 1282,
+    "test_fraction": 0.2
+  },
+  "point_estimate": {
+    "mae": 16.6543,
+    "rmse": 66.1082,
+    "mape_pct": 15.08,
+    "median_ape_pct": 9.87,
+    "smape_pct": 14.34,
+    "r2": 0.6668,
+    "within_10_pct": 50.47,
+    "within_20_pct": 76.21,
+    "within_25_pct": 83.7,
+    "n": 1282
+  },
+  "interval_band": {
+    "coverage_pct": 79.8,
+    "avg_width_lakh": 54.0661,
+    "median_width_lakh": 29.4137,
+    "width_pct": 51.31,
+    "n": 1282
+  },
+  "baseline_comparison": {
+    "ridge_linear": {
+      "mae_lakh": 25.4918,
+      "rmse_lakh": 137.8248,
+      "mape_pct": 20.59,
+      "median_ape_pct": 14.21,
+      "r2": -0.4484
+    }
+  },
+  "target": "log(price in INR lakh); metrics reported in INR lakh"
+}

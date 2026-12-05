@@ -9,6 +9,8 @@ import lightgbm as lgb
 import numpy as np
 import pandas as pd
 
+from ml.src.metrics import interval_metrics, point_metrics
+
 ROOT = Path(__file__).parents[2]
 ARTIFACTS = ROOT / "ml/artifacts"
 RANDOM_STATE = 42
@@ -47,13 +49,14 @@ def decode_feature_name(index: int) -> str:
 
 
 def regression_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, float]:
-    ape = np.abs((y_true - y_pred) / np.maximum(y_true, 1.0))
+    # Thin wrapper kept for backwards compatibility — delegates to
+    # ml.src.metrics.point_metrics with the legacy *_lakh key names.
+    m = point_metrics(y_true, y_pred)
     return {
-        "mae_lakh": round(float(np.mean(np.abs(y_true - y_pred))), 4),
-        "rmse_lakh": round(float(np.sqrt(np.mean((y_true - y_pred) ** 2))), 4),
-        "mape_pct": round(float(np.mean(ape) * 100), 2),
-        "median_ape_pct": round(float(np.median(ape) * 100), 2),
-        "r2": round(float(1 - np.sum((y_true - y_pred) ** 2) / np.sum((y_true - np.mean(y_true)) ** 2)), 4),
+        "mae_lakh": m["mae"], "rmse_lakh": m["rmse"], "mape_pct": m["mape_pct"],
+        "median_ape_pct": m["median_ape_pct"], "r2": m["r2"],
+        "smape_pct": m["smape_pct"], "within_10_pct": m["within_10_pct"],
+        "within_20_pct": m["within_20_pct"], "within_25_pct": m["within_25_pct"],
     }
 
 
@@ -105,11 +108,11 @@ def train() -> dict[str, Any]:
 
     pred_log = main_model.predict(X_test)
     y_pred, y_true = np.exp(pred_log), np.exp(y_test)
-    metrics = regression_metrics(y_true, y_pred)
+    metrics = point_metrics(y_true, y_pred)
 
     # Ridge baseline on the same encoded matrix.
     ridge_pred_log = ridge_predictions(X_fit, y_fit, X_test)
-    baseline = regression_metrics(y_true, np.exp(ridge_pred_log))
+    baseline = point_metrics(y_true, np.exp(ridge_pred_log))
 
     # Conformal offsets fitted only on the calibration split, never on the test set.
     q10_calib = q10_model.predict(X_calib)
@@ -123,6 +126,7 @@ def train() -> dict[str, Any]:
     low = np.exp(q10_test)
     high = np.exp(q90_test)
     coverage = float(np.mean((y_true >= low) & (y_true <= high)) * 100)
+    interval = interval_metrics(y_true, low, high)
 
     main_model.save_model(str(ARTIFACTS / "model.txt"))
     q10_model.save_model(str(ARTIFACTS / "quantile_10.txt"))
@@ -133,12 +137,28 @@ def train() -> dict[str, Any]:
         "features": FEATURES, "categorical_features": CATEGORICAL, "category_maps": mappings,
         "conformal_offsets": {"lower_log": lower_offset, "upper_log": upper_offset},
         "metrics": metrics, "baseline_metrics": baseline,
+        "interval_metrics": interval,
         "range_coverage_pct": round(coverage, 2),
         "library_versions": {"lightgbm": lgb.__version__, "numpy": np.__version__, "pandas": pd.__version__},
     }
     (ARTIFACTS / "metadata.json").write_text(json.dumps(metadata, indent=2))
 
-    bands = pd.cut(y_true, [0, math.log(50), math.log(100), math.log(200), math.inf], labels=["<50L", "50-100L", "100-200L", ">200L"])
+    # Standalone metrics artifact — the canonical "show me the numbers" file.
+    metrics_doc = {
+        "model": "NestValue LightGBM house-price estimator",
+        "dataset": metadata["dataset"],
+        "split": {
+            "fit_rows": int(len(fit_idx)), "calibration_rows": int(len(calib_idx)),
+            "held_out_test_rows": int(len(test_idx)), "test_fraction": 0.2,
+        },
+        "point_estimate": metrics,
+        "interval_band": interval,
+        "baseline_comparison": {"ridge_linear": baseline},
+        "target": "log(price in INR lakh); metrics reported in INR lakh",
+    }
+    (ARTIFACTS / "metrics.json").write_text(json.dumps(metrics_doc, indent=2), encoding="utf-8")
+
+    bands = pd.cut(y_true, [0, 50, 100, 200, math.inf], labels=["<50L", "50-100L", "100-200L", ">200L"])
     band_rows = []
     for band in bands.categories:
         mask = bands == band
@@ -147,13 +167,18 @@ def train() -> dict[str, Any]:
     report = [
         "# Evaluation report", "",
         f"Train rows used for boosters: {len(fit_idx)}; calibration rows: {len(calib_idx)}; held-out test rows: {len(test_idx)}",
-        f"MAE: {metrics['mae_lakh']} lakh", f"RMSE: {metrics['rmse_lakh']} lakh", f"MAPE: {metrics['mape_pct']}%",
-        f"Median APE: {metrics['median_ape_pct']}%", f"R²: {metrics['r2']}", f"Range coverage: {coverage:.2f}%",
-        f"Ridge baseline MAE: {baseline['mae_lakh']} lakh", "", "## Error by price band", "",
+        "",
+        "## Point-forecast metrics (held-out test set)", "",
+        f"MAE: {metrics['mae']} lakh | RMSE: {metrics['rmse']} lakh | MAPE: {metrics['mape_pct']}% | Median APE: {metrics['median_ape_pct']}% | sMAPE: {metrics['smape_pct']}%",
+        f"R²: {metrics['r2']} | Within ±10%: {metrics['within_10_pct']}% | Within ±20%: {metrics['within_20_pct']}% | Within ±25%: {metrics['within_25_pct']}%",
+        f"Ridge baseline MAE: {baseline['mae']} lakh | Ridge baseline R²: {baseline['r2']}", "",
+        "## Interval (low–high band) metrics", "",
+        f"Coverage: {interval['coverage_pct']}% | Mean width: {interval['avg_width_lakh']} lakh | Median width: {interval['median_width_lakh']} lakh | Mean width: {interval['width_pct']}% of price",
+        "", "## Error by price band", "",
         "| Band | MAE | Median APE | R² |", "|---|---:|---:|---:|",
         *[f"| {r['band']} | {r['mae_lakh']} | {r['median_ape_pct']}% | {r['r2']} |" for r in band_rows],
     ]
-    (ARTIFACTS / "evaluation_report.md").write_text("\n".join(report))
+    (ARTIFACTS / "evaluation_report.md").write_text("\n".join(report), encoding="utf-8")
 
     stats = df.groupby("locality").agg(avg_price_per_sqft=("price_per_sqft", "mean"), median_price=("price", "median"), listing_count=("price", "size")).reset_index()
     (ARTIFACTS / "locality_stats.json").write_text(stats.to_json(orient="records"))
